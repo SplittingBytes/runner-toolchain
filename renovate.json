@@ -1,0 +1,83 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "toolchain.env: each version is preceded by a '# renovate:' comment",
+      "managerFilePatterns": [
+        "/^toolchain/toolchain\\.env$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n[A-Z0-9_]+=(?<currentValue>\\S+)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One weekly PR for all toolchain bumps = one rebake, not one per tool. Terraform and Playwright stay separate (they must match what the repos pin).",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchFileNames": [
+        "toolchain/toolchain.env"
+      ],
+      "excludeDepNames": [
+        "hashicorp/terraform",
+        "playwright"
+      ],
+      "groupName": "toolchain",
+      "schedule": [
+        "before 6am on monday"
+      ]
+    },
+    {
+      "description": "Each NODE_xx / GO_1xx line tracks its own major/minor only",
+      "matchDepNames": [
+        "node26"
+      ],
+      "overridePackageName": "node",
+      "allowedVersions": "/^26\\./"
+    },
+    {
+      "matchDepNames": [
+        "node24"
+      ],
+      "overridePackageName": "node",
+      "allowedVersions": "/^24\\./"
+    },
+    {
+      "matchDepNames": [
+        "go127"
+      ],
+      "overridePackageName": "go",
+      "allowedVersions": "/^1\\.27\\./"
+    },
+    {
+      "matchDepNames": [
+        "go126"
+      ],
+      "overridePackageName": "go",
+      "allowedVersions": "/^1\\.26\\./"
+    },
+    {
+      "description": "Terraform and Playwright must match what the repos pin; never auto-merge",
+      "matchDepNames": [
+        "hashicorp/terraform",
+        "playwright"
+      ],
+      "automerge": false
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "description": "Security fixes skip the weekly schedule",
+    "schedule": [
+      "at any time"
+    ],
+    "labels": [
+      "security"
+    ]
+  }
+}
