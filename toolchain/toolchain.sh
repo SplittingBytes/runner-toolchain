@@ -126,7 +126,9 @@ rm -rf "$RUNNER_DIR/bin" "$RUNNER_DIR/externals"
 tar -xzf "$WORK/$f" -C "$RUNNER_DIR"
 "$RUNNER_DIR/bin/installdependencies.sh" >/dev/null   # libraries the runner's .NET needs (apt, idempotent)
 chown -R "$RUNNER_USER:$RUNNER_USER" "$RUNNER_DIR"
-got=$("$RUNNER_DIR/bin/Runner.Listener" --version)
+# As the runner user, never as root: the listener writes log files under _diag/, and root-owned ones there make the
+# service crash at startup (the VM then powers off before taking a job).
+got=$(runuser -u "$RUNNER_USER" -- "$RUNNER_DIR/bin/Runner.Listener" --version)
 [ "$got" = "$RUNNER" ] || { echo "runner reports '$got', expected '$RUNNER'" >&2; exit 1; }
 
 # --- LAN cache for releases.hashicorp.com ----------------------------------------
@@ -174,7 +176,11 @@ log "installed:"
 ls "$TOOLCACHE/node" "$TOOLCACHE/go" "$BROWSERS"
 terraform version | head -1
 aws --version
-"$RUNNER_DIR/bin/Runner.Listener" --version | sed "s/^/actions runner /"
+runuser -u "$RUNNER_USER" -- "$RUNNER_DIR/bin/Runner.Listener" --version | sed "s/^/actions runner /"
 node --version
 gcc --version | head -1
+# Guard: the runner service runs as $RUNNER_USER and must be able to write everywhere under its directory.
+chown -R "$RUNNER_USER:$RUNNER_USER" "$RUNNER_DIR"
+stray=$(find "$RUNNER_DIR" ! -user "$RUNNER_USER" -print -quit)
+[ -z "$stray" ] || { echo "not owned by $RUNNER_USER: $stray" >&2; exit 1; }
 log "done"
