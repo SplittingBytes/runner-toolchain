@@ -104,6 +104,31 @@ log "playwright $PLAYWRIGHT browsers"
 PLAYWRIGHT_BROWSERS_PATH="$BROWSERS" HOME="$WORK" \
   npx -y "playwright@$PLAYWRIGHT" install chromium
 
+# --- GitHub Actions runner ----------------------------------------------------
+# The OS layer ships a runner too; this replaces its program files with the pinned release so a runner bump is
+# an ordinary tagged deploy instead of a Packer rebuild. The checksum comes from the release notes (same
+# approach as Go above): it catches a corrupt or truncated download, not a compromised release.
+log "actions runner $RUNNER"
+RUNNER_DIR=/opt/actions-runner
+[ -f "$RUNNER_DIR/run.sh" ] || { echo "no runner in the OS layer at $RUNNER_DIR" >&2; exit 1; }
+fetch "https://api.github.com/repos/actions/runner/releases/tags/v$RUNNER" "$WORK/runner-release.json"
+sum=$(python3 -I -c '
+import json, re, sys
+body = json.load(open(sys.argv[1])).get("body") or ""
+m = re.search(r"<!-- BEGIN SHA linux-x64 -->([0-9a-f]{64})<!-- END SHA linux-x64 -->", body)
+if not m: sys.exit("no published linux-x64 checksum in the v" + sys.argv[2] + " release notes")
+print(m[1])' "$WORK/runner-release.json" "$RUNNER")
+f="actions-runner-linux-x64-$RUNNER.tar.gz"
+fetch "https://github.com/actions/runner/releases/download/v$RUNNER/$f" "$WORK/$f"
+echo "$sum  $WORK/$f" | sha256sum -c -
+# Program files only: .env (npm cache, tool cache) and the systemd units live outside the tarball.
+rm -rf "$RUNNER_DIR/bin" "$RUNNER_DIR/externals"
+tar -xzf "$WORK/$f" -C "$RUNNER_DIR"
+"$RUNNER_DIR/bin/installdependencies.sh" >/dev/null   # libraries the runner's .NET needs (apt, idempotent)
+chown -R "$RUNNER_USER:$RUNNER_USER" "$RUNNER_DIR"
+got=$("$RUNNER_DIR/bin/Runner.Listener" --version)
+[ "$got" = "$RUNNER" ] || { echo "runner reports '$got', expected '$RUNNER'" >&2; exit 1; }
+
 # --- LAN cache for releases.hashicorp.com ----------------------------------------
 # The CA is name-constrained to releases.hashicorp.com (hc-cache/setup.sh). The hosts entry is NOT
 # baked: the job-start hook adds it only while the proxy answers, so a proxy outage degrades to a
@@ -149,6 +174,7 @@ log "installed:"
 ls "$TOOLCACHE/node" "$TOOLCACHE/go" "$BROWSERS"
 terraform version | head -1
 aws --version
+"$RUNNER_DIR/bin/Runner.Listener" --version | sed "s/^/actions runner /"
 node --version
 gcc --version | head -1
 log "done"
