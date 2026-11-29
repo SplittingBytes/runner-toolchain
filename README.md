@@ -4,16 +4,40 @@ The tools baked into our self-hosted GitHub Actions runner image: one pinned ver
 [`toolchain/toolchain.env`](toolchain/toolchain.env), and [`toolchain/toolchain.sh`](toolchain/toolchain.sh), which
 installs them (every download is checksum- or GPG-verified; vendor keys are in [`toolchain/keys`](toolchain/keys)).
 
-## How a change reaches the runners
+## Deploying a change
 
-1. A change to `toolchain/` merges to `main`, usually a Renovate PR (one grouped PR a week; Terraform and
-   Playwright get their own because they must match what our repos pin).
-2. A maintainer cuts a **signed, annotated tag** named `toolchain-YYYY.MM.DD` when it should go live.
-3. The runner host fetches tags over anonymous HTTPS, accepts only tags signed by a key it already trusts, builds
-   and tests a new image from that tag's `toolchain/` directory, and switches over when idle.
+A merge to `main` changes nothing on the runners by itself. **A signed tag is the deploy request.**
 
-Nothing here is applied until a trusted signature says so, and the host never pushes or stores credentials for
-this repo.
+1. **Merge** the change to `main` (usually Renovate's weekly PR; Terraform and Playwright come as separate PRs
+   because they must match what our repos pin).
+2. **Tag** the commit you want live, signed with the maintainer signing key, and push the tag:
+   ```bash
+   git switch main && git pull
+   git tag -s toolchain-2026.12.06 -m "toolchain: node 26.14, aws-cli 2.43"
+   git push origin toolchain-2026.12.06
+   ```
+   - Name tags `toolchain-YYYY.MM.DD`; add `.2`, `.3` for a second tag on the same day. Tags are ordered by
+     version sort, and a tag that is not newer than the one already live is ignored.
+   - It must be an **annotated, signed** tag (`-s`). Lightweight, unsigned and wrongly signed tags are ignored.
+3. **Wait.** The runner host checks for new tags every 30 minutes. For a valid new tag it builds a fresh image from
+   that tag's `toolchain/` directory, tests it on a throwaway VM, and switches the runners over once they are idle.
+   If the build or the tests fail, the runners keep running the previous image; nothing is half-applied.
+
+To go back to an older release, a maintainer forces an earlier tag on the host (`toolchain-reconcile --force-tag`).
+
+### One-time maintainer setup (signing key)
+
+Tags are signed with SSH signing, so no GPG is needed. Use a dedicated key, kept off the runners:
+
+```bash
+ssh-keygen -t ed25519 -C "toolchain tag signing" -f ~/.ssh/toolchain_signing
+ssh-add --apple-use-keychain ~/.ssh/toolchain_signing     # macOS; plain `ssh-add` elsewhere
+git config gpg.format ssh                                  # in this repo only, not --global
+git config user.signingkey ~/.ssh/toolchain_signing.pub
+```
+
+The public key must be in the runner host's list of trusted signers; a tag signed by any other key is ignored.
+The signature is checked by the host, not by GitHub, so a compromised GitHub account cannot deploy.
 
 ## Layout
 
