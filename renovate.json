@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "github>SplittingBytes/gha"
   ],
   "customManagers": [
     {
@@ -17,18 +17,19 @@
   ],
   "packageRules": [
     {
-      "description": "One weekly PR for all toolchain bumps = one rebake, not one per tool. Terraform and Playwright stay separate (they must match what the repos pin).",
+      "description": "One weekly PR for all toolchain bumps = one rebake, not one per tool. Terraform and Playwright stay separate (they must match what the repos pin). Never automerged, overriding the gha preset's minor/patch automerge: a merge only takes effect at the next rebake, so the bump is reviewed together with that.",
       "matchManagers": [
         "custom.regex"
       ],
       "matchFileNames": [
         "toolchain/toolchain.env"
       ],
-      "excludeDepNames": [
-        "hashicorp/terraform",
-        "playwright"
+      "matchDepNames": [
+        "!hashicorp/terraform",
+        "!playwright"
       ],
       "groupName": "toolchain",
+      "automerge": false,
       "schedule": [
         "before 6am on monday"
       ]
