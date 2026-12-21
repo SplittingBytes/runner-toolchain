@@ -35,19 +35,19 @@
       ]
     },
     {
-      "description": "Each NODE_xx / GO_1xx line tracks its own major/minor only",
+      "description": "Each NODE_xx / GO_1xx line tracks its own major/minor only. The node-version datasource reports nodejs.org's raw version (v26.15.1) and a regex allowedVersions is tested against it as-is, so the Node patterns need the optional v: /^26\\./ rejected every release and no Node update was ever proposed (#9). golang-version reports bare 1.27.5.",
       "matchDepNames": [
         "node26"
       ],
       "overridePackageName": "node",
-      "allowedVersions": "/^26\\./"
+      "allowedVersions": "/^v?26\\./"
     },
     {
       "matchDepNames": [
         "node24"
       ],
       "overridePackageName": "node",
-      "allowedVersions": "/^24\\./"
+      "allowedVersions": "/^v?24\\./"
     },
     {
       "matchDepNames": [
