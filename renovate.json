@@ -1,8 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Does not extend github>SplittingBytes/gha: that repo is private and this one is public, and hosted Renovate refuses a private preset here (\"Cannot find preset's package\", #13). This repo must stay public: the Proxmox host pulls it anonymously (SplittingBytes/runner, Trust model). The three gha settings that matter here are copied below: minimumReleaseAge, vulnerabilityAlerts' 1-day age and no automerge, osvVulnerabilityAlerts. Keep them in step with gha's default.json.",
   "extends": [
-    "github>SplittingBytes/gha"
+    "config:recommended"
   ],
+  "minimumReleaseAge": "3 days",
+  "osvVulnerabilityAlerts": true,
   "customManagers": [
     {
       "customType": "regex",
@@ -17,7 +20,7 @@
   ],
   "packageRules": [
     {
-      "description": "One weekly PR for all toolchain bumps = one rebake, not one per tool. Terraform and Playwright stay separate (they must match what the repos pin). Never automerged, overriding the gha preset's minor/patch automerge: a merge only takes effect at the next rebake, so the bump is reviewed together with that.",
+      "description": "One weekly PR for all toolchain bumps = one rebake, not one per tool. Terraform and Playwright stay separate (they must match what the repos pin). Never automerged: a merge only takes effect at the next rebake, so the bump is reviewed together with that.",
       "matchManagers": [
         "custom.regex"
       ],
@@ -79,6 +82,8 @@
     ],
     "labels": [
       "security"
-    ]
+    ],
+    "minimumReleaseAge": "1 day",
+    "automerge": false
   }
 }
